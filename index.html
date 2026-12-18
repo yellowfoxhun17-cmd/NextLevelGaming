@@ -1,0 +1,53 @@
+
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextLevel Gaming</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">NEXTLEVEL<span> GAMING</span></div>
+
+    <nav>
+        <a href="#">Főoldal</a>
+        <a href="#games">Játékok</a>
+        <a href="#news">Hírek</a>
+    </nav>
+
+    <button id="language">HU / EN / DE</button>
+</header>
+
+<section class="hero">
+    <p class="tag">YOUR NEXT LEVEL STARTS HERE</p>
+    <h1>LEVEL UP<br><span>YOUR GAME</span></h1>
+    <p>Tippek, trükkök és titkok minden játékhoz</p>
+    <a href="#games" class="main-button">JÁTÉKOK FELFEDEZÉSE</a>
+</section>
+
+<section id="games" class="content">
+    <h2>JÁTÉKOK</h2>
+    <input id="search" type="text" placeholder="Keress egy játékot...">
+    <div id="gameList" class="game-list"></div>
+</section>
+
+<section id="news" class="content">
+    <h2>FRISS GAMING HÍREK</h2>
+    <p>A világ legújabb gaming hírei egy helyen</p>
+
+    <div id="newsStatus">Hírek betöltése...</div>
+    <div id="newsList" class="news-list"></div>
+</section>
+
+<footer>
+    © 2026 NEXTLEVEL GAMING
+</footer>
+
+<script src="script.js"></script>
+<script src="news.js"></script>
+
+</body>
+</html>
