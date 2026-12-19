@@ -3,22 +3,33 @@ const newsList = document.getElementById("newsList");
 const newsStatus = document.getElementById("newsStatus");
 const languageButton = document.getElementById("language");
 
+const feeds = [
+    {
+        name: "IGN",
+        url: "https://www.ign.com/rss/v2/articles/feed"
+    },
+    {
+        name: "PC Gamer",
+        url: "https://www.pcgamer.com/rss/"
+    }
+];
+
 const texts = {
     hu: {
         loading: "Friss hírek betöltése...",
-        error: "Most nem sikerült betölteni a híreket. Próbáld újra később.",
+        error: "Nem sikerült betölteni a híreket.",
         updated: "Utolsó frissítés: ",
         read: "TELJES HÍR →"
     },
     en: {
         loading: "Loading latest news...",
-        error: "Could not load news right now. Please try again later.",
+        error: "Could not load the news.",
         updated: "Last updated: ",
         read: "READ FULL STORY →"
     },
     de: {
         loading: "Aktuelle Nachrichten werden geladen...",
-        error: "Nachrichten konnten gerade nicht geladen werden. Bitte später erneut versuchen.",
+        error: "Nachrichten konnten nicht geladen werden.",
         updated: "Zuletzt aktualisiert: ",
         read: "GANZE MELDUNG →"
     }
@@ -41,26 +52,14 @@ function getLocale() {
     }[getLanguage()];
 }
 
-function updateNewsLanguage() {
-    const lang = getLanguage();
-    const t = texts[lang];
-
-    if (loading) {
-        newsStatus.textContent = t.loading;
-    } else if (currentNews.length === 0) {
-        newsStatus.textContent = t.error;
-    } else {
-        newsStatus.textContent =
-            t.updated + lastUpdated.toLocaleTimeString(getLocale());
-    }
-
-    renderNews();
+function cleanDescription(html) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html || "", "text/html");
+    return doc.body.textContent.trim();
 }
 
 function renderNews() {
-    const lang = getLanguage();
-    const t = texts[lang];
-
+    const t = texts[getLanguage()];
     newsList.innerHTML = "";
 
     currentNews.slice(0, 15).forEach(news => {
@@ -69,7 +68,7 @@ function renderNews() {
 
         const source = document.createElement("span");
         source.className = "news-source";
-        source.textContent = news.source || "GAMING NEWS";
+        source.textContent = news.source;
 
         const title = document.createElement("h3");
         title.textContent = news.title;
@@ -93,44 +92,71 @@ function renderNews() {
     });
 }
 
+function updateNewsLanguage() {
+    const t = texts[getLanguage()];
+
+    if (loading) {
+        newsStatus.textContent = t.loading;
+    } else if (currentNews.length === 0) {
+        newsStatus.textContent = t.error;
+    } else {
+        newsStatus.textContent =
+            t.updated + lastUpdated.toLocaleTimeString(getLocale());
+    }
+
+    renderNews();
+}
+
+async function loadFeed(feed) {
+    const url =
+        "https://api.rss2json.com/v1/api.json?rss_url=" +
+        encodeURIComponent(feed.url);
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(feed.name + " failed");
+    }
+
+    const data = await response.json();
+
+    if (data.status !== "ok" || !data.items) {
+        throw new Error(feed.name + " returned no news");
+    }
+
+    return data.items.map(item => ({
+        title: item.title,
+        description: cleanDescription(
+            item.description || item.content
+        ),
+        link: item.link,
+        date: item.pubDate,
+        source: feed.name
+    }));
+}
+
 async function loadNews() {
     loading = true;
     updateNewsLanguage();
 
-    try {
-        const response = await fetch(
-            "https://api.rss2json.com/v1/api.json?rss_url=https://www.ign.com/rss"
+    const results = await Promise.allSettled(
+        feeds.map(loadFeed)
+    );
+
+    currentNews = results
+        .filter(result => result.status === "fulfilled")
+        .flatMap(result => result.value)
+        .filter(news => news.title && news.link)
+        .sort((a, b) =>
+            new Date(b.date) - new Date(a.date)
         );
 
-        if (!response.ok) {
-            throw new Error("News loading failed");
-        }
+    lastUpdated = new Date();
+    loading = false;
+    updateNewsLanguage();
 
-        const data = await response.json();
-
-        if (!data.items || data.items.length === 0) {
-            throw new Error("No news available");
-        }
-
-        currentNews = data.items.map(item => ({
-            title: item.title,
-            description: item.description
-                ? item.description.replace(/<[^>]*>/g, "").trim()
-                : "",
-            link: item.link,
-            date: item.pubDate,
-            source: "IGN"
-        }));
-
-        lastUpdated = new Date();
-        loading = false;
-        updateNewsLanguage();
-
-    } catch (error) {
-        console.error("News error:", error);
-        currentNews = [];
-        loading = false;
-        updateNewsLanguage();
+    if (currentNews.length === 0) {
+        console.error("One or more news feeds could not be loaded.");
     }
 }
 
