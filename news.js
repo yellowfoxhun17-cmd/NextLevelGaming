@@ -1,135 +1,143 @@
 
 const newsList = document.getElementById("newsList");
 const newsStatus = document.getElementById("newsStatus");
+const languageButton = document.getElementById("language");
 
-const feeds = [
-    {
-        name: "IGN",
-        url: "https://www.ign.com/rss/v2/articles/feed"
+const texts = {
+    hu: {
+        loading: "Friss hírek betöltése...",
+        error: "Most nem sikerült betölteni a híreket. Próbáld újra később.",
+        updated: "Utolsó frissítés: ",
+        read: "TELJES HÍR →"
     },
-    {
-        name: "PC Gamer",
-        url: "https://www.pcgamer.com/feeds.xml"
+    en: {
+        loading: "Loading latest news...",
+        error: "Could not load news right now. Please try again later.",
+        updated: "Last updated: ",
+        read: "READ FULL STORY →"
     },
-    {
-        name: "Eurogamer",
-        url: "https://www.eurogamer.net/feed"
+    de: {
+        loading: "Aktuelle Nachrichten werden geladen...",
+        error: "Nachrichten konnten gerade nicht geladen werden. Bitte später erneut versuchen.",
+        updated: "Zuletzt aktualisiert: ",
+        read: "GANZE MELDUNG →"
     }
-];
+};
 
-function getText(element, selector) {
-    return element.querySelector(selector)?.textContent?.trim() || "";
+let currentNews = [];
+let lastUpdated = null;
+let loading = true;
+
+function getLanguage() {
+    const lang = localStorage.getItem("nextlevel-language") || "hu";
+    return texts[lang] ? lang : "hu";
 }
 
-async function loadFeed(feed) {
-    const response = await fetch(
-        "https://proxy.cors.dev/" + feed.url
-    );
+function getLocale() {
+    return {
+        hu: "hu-HU",
+        en: "en-GB",
+        de: "de-DE"
+    }[getLanguage()];
+}
 
-    if (!response.ok) {
-        throw new Error("A hírforrás nem elérhető");
+function updateNewsLanguage() {
+    const lang = getLanguage();
+    const t = texts[lang];
+
+    if (loading) {
+        newsStatus.textContent = t.loading;
+    } else if (currentNews.length === 0) {
+        newsStatus.textContent = t.error;
+    } else {
+        newsStatus.textContent =
+            t.updated + lastUpdated.toLocaleTimeString(getLocale());
     }
 
-    const xmlText = await response.text();
-    const xml = new DOMParser().parseFromString(
-        xmlText,
-        "text/xml"
-    );
+    renderNews();
+}
 
-    const entries = [
-        ...xml.querySelectorAll("item"),
-        ...xml.querySelectorAll("entry")
-    ];
+function renderNews() {
+    const lang = getLanguage();
+    const t = texts[lang];
 
-    return entries.map(item => {
-        const linkElement = item.querySelector("link");
-        const link = linkElement?.getAttribute("href")
-            || linkElement?.textContent?.trim()
-            || "";
+    newsList.innerHTML = "";
 
-        const description =
-            getText(item, "description") ||
-            getText(item, "summary") ||
-            getText(item, "content");
+    currentNews.slice(0, 15).forEach(news => {
+        const card = document.createElement("article");
+        card.className = "news-card";
 
-        return {
-            title: getText(item, "title"),
-            link,
-            date:
-                getText(item, "pubDate") ||
-                getText(item, "published") ||
-                getText(item, "updated"),
-            description: description.replace(/<[^>]*>/g, ""),
-            source: feed.name
-        };
+        const source = document.createElement("span");
+        source.className = "news-source";
+        source.textContent = news.source || "GAMING NEWS";
+
+        const title = document.createElement("h3");
+        title.textContent = news.title;
+
+        const description = document.createElement("p");
+        description.textContent = news.description;
+
+        const date = document.createElement("small");
+        date.textContent = news.date
+            ? new Date(news.date).toLocaleDateString(getLocale())
+            : "";
+
+        const link = document.createElement("a");
+        link.href = news.link;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = t.read;
+
+        card.append(source, title, description, date, link);
+        newsList.appendChild(card);
     });
-}
-
-function createNewsCard(news) {
-    const card = document.createElement("article");
-    card.className = "news-card";
-
-    const source = document.createElement("span");
-    source.className = "news-source";
-    source.textContent = news.source;
-
-    const title = document.createElement("h3");
-    title.textContent = news.title || "Gaming hír";
-
-    const description = document.createElement("p");
-    description.textContent =
-        news.description.slice(0, 180) || "Olvasd el az eredeti hírt.";
-
-    const date = document.createElement("small");
-    const parsedDate = new Date(news.date);
-
-    date.textContent = Number.isNaN(parsedDate.getTime())
-        ? ""
-        : parsedDate.toLocaleDateString("hu-HU");
-
-    const link = document.createElement("a");
-    link.href = news.link;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "TELJES HÍR →";
-
-    card.append(source, title, description, date, link);
-
-    return card;
 }
 
 async function loadNews() {
-    newsStatus.textContent = "Friss hírek betöltése...";
+    loading = true;
+    updateNewsLanguage();
 
-    const results = await Promise.allSettled(
-        feeds.map(loadFeed)
-    );
+    try {
+        const response = await fetch(
+            "https://api.rss2json.com/v1/api.json?rss_url=https://www.ign.com/rss"
+        );
 
-    const news = results
-        .filter(result => result.status === "fulfilled")
-        .flatMap(result => result.value)
-        .filter(item => item.title && item.link);
+        if (!response.ok) {
+            throw new Error("News loading failed");
+        }
 
-    news.sort((a, b) =>
-        new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
+        const data = await response.json();
 
-    newsList.replaceChildren();
+        if (!data.items || data.items.length === 0) {
+            throw new Error("No news available");
+        }
 
-    news.slice(0, 15).forEach(item => {
-        newsList.appendChild(createNewsCard(item));
-    });
+        currentNews = data.items.map(item => ({
+            title: item.title,
+            description: item.description
+                ? item.description.replace(/<[^>]*>/g, "").trim()
+                : "",
+            link: item.link,
+            date: item.pubDate,
+            source: "IGN"
+        }));
 
-    if (news.length === 0) {
-        newsStatus.textContent =
-            "Most nem sikerült betölteni a híreket. Próbáld újra később.";
-        return;
+        lastUpdated = new Date();
+        loading = false;
+        updateNewsLanguage();
+
+    } catch (error) {
+        console.error("News error:", error);
+        currentNews = [];
+        loading = false;
+        updateNewsLanguage();
     }
-
-    newsStatus.textContent =
-        "Friss hírek · Utolsó frissítés: " +
-        new Date().toLocaleTimeString("hu-HU");
 }
 
+languageButton?.addEventListener("click", () => {
+    setTimeout(updateNewsLanguage, 0);
+});
+
 loadNews();
+
 setInterval(loadNews, 30 * 60 * 1000);

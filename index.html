@@ -15,7 +15,7 @@
 
 <header>
     <a href="#" class="brand">
-        <img src="nextlevel-logo.png?v=2" alt="NextLevel Gaming logó">
+        <img src="nextlevel-logo.png?v=2" alt="NextLevel Gaming logo">
     </a>
 
     <nav>
@@ -24,26 +24,41 @@
         <a href="#news">Hírek</a>
     </nav>
 
-    <button id="language">HU / EN / DE</button>
+    <button id="language" type="button">HU</button>
 </header>
 
 <section class="hero">
     <p class="tag">YOUR NEXT LEVEL STARTS HERE</p>
+
     <h1>LEVEL UP<br><span>YOUR GAME</span></h1>
+
     <p>Tippek, trükkök és titkok minden játékhoz</p>
-    <a href="#games" class="main-button">JÁTÉKOK FELFEDEZÉSE</a>
+
+    <a href="#games" class="main-button">
+        JÁTÉKOK FELFEDEZÉSE
+    </a>
 </section>
 
 <section id="games" class="content">
     <h2>JÁTÉKOK</h2>
-    <input id="search" type="text" placeholder="Keress egy játékot...">
+
+    <input
+        id="search"
+        type="text"
+        placeholder="Keress egy játékot..."
+        autocomplete="off"
+    >
+
     <div id="gameList" class="game-list"></div>
 </section>
 
 <section id="news" class="content">
     <h2>FRISS GAMING HÍREK</h2>
+
     <p>A világ legújabb gaming hírei egy helyen</p>
+
     <div id="newsStatus">Hírek betöltése...</div>
+
     <div id="newsList" class="news-list"></div>
 </section>
 
